@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Back2You | Admin Panel</title>
+<link rel="icon" href="{{ url_for('static', filename='favicon/favicon.ico') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+<style>
+/* ── ADMIN LAYOUT ── */
+body { display:block; }
+.admin-wrapper { max-width:1300px; margin:0 auto; padding:0 24px 60px; }
+
+/* Header */
+.admin-header {
+  position:sticky; top:0; z-index:1000;
+  width:100%; height:64px;
+  background:rgba(2,5,16,0.92);
+  backdrop-filter:blur(24px);
+  border-bottom:1px solid rgba(255,255,255,0.06);
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 36px; margin-bottom:32px;
+}
+.admin-header::after {
+  content:'';
+  position:absolute; bottom:0; left:0; right:0; height:1px;
+  background:linear-gradient(90deg, transparent 0%, rgba(239,68,68,0.6) 30%, rgba(251,191,36,0.6) 50%, rgba(239,68,68,0.5) 70%, transparent 100%);
+}
+.brand { font-family:'Outfit',sans-serif; font-size:26px; font-weight:900; letter-spacing:-1px;
+  background:linear-gradient(135deg,#fff 30%,#fca5a5 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+.brand span { background:linear-gradient(135deg,#ef4444,#f59e0b);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  filter:drop-shadow(0 0 12px rgba(239,68,68,0.6)); }
+.admin-badge {
+  background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.35);
+  color:#fca5a5; font-size:11px; font-weight:700; padding:4px 12px; border-radius:20px;
+  letter-spacing:0.5px;
+}
+.header-nav { display:flex; align-items:center; gap:16px; }
+.header-nav a { font-size:13px; color:#6b88b8; text-decoration:none; transition:color 0.2s; }
+.header-nav a:hover { color:#e8f0ff; }
+
+/* Tabs */
+.tabs { display:flex; gap:8px; margin-bottom:28px; border-bottom:1px solid rgba(255,255,255,0.06); padding-bottom:0; }
+.tab-btn {
+  padding:10px 22px; border:none; background:transparent; cursor:pointer;
+  font-size:13px; font-weight:700; color:#4a6590; font-family:'Space Grotesk',sans-serif;
+  border-bottom:2px solid transparent; transition:all 0.2s; position:relative; top:1px;
+}
+.tab-btn.active { color:#e8f0ff; border-bottom-color:#ef4444; }
+.tab-btn:hover:not(.active) { color:#93c5fd; }
+.tab-content { display:none; }
+.tab-content.active { display:block; }
+
+/* Stats */
+.stats-row { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:28px; }
+.stat-card {
+  background:rgba(8,15,40,0.8); border:1px solid rgba(255,255,255,0.07);
+  border-radius:16px; padding:18px 20px; text-align:center;
+}
+.stat-num { display:block; font-size:28px; font-weight:900; font-family:'Outfit',sans-serif; }
+.stat-label { display:block; font-size:11px; color:#4a6590; font-weight:600; margin-top:4px; text-transform:uppercase; letter-spacing:0.5px; }
+.stat-pending .stat-num { color:#fbbf24; }
+.stat-approved .stat-num { color:#22c55e; }
+.stat-rejected .stat-num { color:#ef4444; }
+.stat-users .stat-num { color:#60a5fa; }
+.stat-matches .stat-num { color:#a78bfa; }
+
+/* Section title */
+.section-heading { font-family:'Outfit',sans-serif; font-size:18px; font-weight:800; color:#e8f0ff; margin-bottom:16px; display:flex; align-items:center; gap:10px; }
+.count-chip { background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); color:#fca5a5; font-size:11px; font-weight:700; padding:3px 10px; border-radius:20px; }
+
+/* Item cards */
+.pending-grid { display:flex; flex-direction:column; gap:14px; }
+.item-card {
+  background:rgba(8,15,40,0.85); border:1px solid rgba(255,255,255,0.07);
+  border-radius:18px; padding:20px 24px;
+  display:grid; grid-template-columns:auto 1fr auto; gap:20px; align-items:start;
+  transition:border-color 0.2s;
+}
+.item-card:hover { border-color:rgba(251,191,36,0.3); }
+.item-thumb { width:90px; height:90px; border-radius:12px; object-fit:cover; background:rgba(255,255,255,0.04); flex-shrink:0; }
+.item-thumb-placeholder { width:90px; height:90px; border-radius:12px; background:rgba(255,255,255,0.04); display:flex; align-items:center; justify-content:center; font-size:28px; flex-shrink:0; }
+.item-info h3 { font-size:16px; font-weight:700; color:#e8f0ff; margin-bottom:6px; }
+.item-meta { font-size:12px; color:#4a6590; margin-bottom:8px; }
+.item-meta strong { color:#93c5fd; }
+.item-desc { font-size:13px; color:#6b88b8; line-height:1.6; }
+.badge { display:inline-block; font-size:10px; font-weight:700; padding:3px 10px; border-radius:20px; margin-right:6px; text-transform:uppercase; letter-spacing:0.4px; }
+.badge.lost { background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.3); color:#fca5a5; }
+.badge.found { background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.3); color:#86efac; }
+.badge.pending { background:rgba(251,191,36,0.15); border:1px solid rgba(251,191,36,0.3); color:#fbbf24; }
+
+/* Action buttons */
+.action-btns { display:flex; flex-direction:column; gap:8px; min-width:110px; }
+.btn-approve, .btn-reject, .btn-delete {
+  padding:8px 18px; border:none; border-radius:10px; cursor:pointer;
+  font-size:12px; font-weight:700; font-family:'Space Grotesk',sans-serif;
+  transition:all 0.2s; text-align:center;
+}
+.btn-approve { background:rgba(34,197,94,0.15); border:1px solid rgba(34,197,94,0.3); color:#86efac; }
+.btn-approve:hover { background:rgba(34,197,94,0.3); }
+.btn-reject  { background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.3); color:#fbbf24; }
+.btn-reject:hover  { background:rgba(251,191,36,0.25); }
+.btn-delete  { background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#fca5a5; }
+.btn-delete:hover  { background:rgba(239,68,68,0.25); }
+
+/* Empty state */
+.empty-state {
+  background:rgba(8,15,40,0.8); border:1px solid rgba(255,255,255,0.07);
+  border-radius:18px; padding:50px; text-align:center; color:#3a4f78;
+}
+.empty-state span { font-size:48px; display:block; margin-bottom:14px; }
+
+/* Chat monitor table */
+.chat-table { width:100%; border-collapse:separate; border-spacing:0 6px; }
+.chat-table th { font-size:11px; color:#4a6590; text-align:left; padding:0 14px 8px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; }
+.chat-table tr.chat-row { background:rgba(8,15,40,0.8); border-radius:12px; transition:background 0.2s; }
+.chat-table tr.chat-row:hover { background:rgba(15,25,60,0.9); }
+.chat-table td { padding:12px 14px; font-size:13px; color:#6b88b8; }
+.chat-table td:first-child { border-radius:12px 0 0 12px; }
+.chat-table td:last-child  { border-radius:0 12px 12px 0; }
+.msg-preview { color:#e8f0ff; }
+.sender-chip { background:rgba(59,130,246,0.15); border:1px solid rgba(59,130,246,0.25); color:#93c5fd; font-size:10px; font-weight:700; padding:2px 8px; border-radius:20px; white-space:nowrap; }
+.view-btn {
+  padding:6px 14px; border-radius:8px; font-size:11px; font-weight:700;
+  text-decoration:none; color:#fff;
+  background:linear-gradient(135deg,#3b82f6,#6366f1);
+  white-space:nowrap;
+}
+
+/* Matches table */
+.matches-table { width:100%; border-collapse:separate; border-spacing:0 6px; }
+.matches-table th { font-size:11px; color:#4a6590; text-align:left; padding:0 14px 8px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; }
+.matches-table tr.m-row { background:rgba(8,15,40,0.8); }
+.matches-table tr.m-row:hover { background:rgba(15,25,60,0.9); }
+.matches-table td { padding:12px 14px; font-size:13px; color:#6b88b8; }
+.matches-table td:first-child { border-radius:12px 0 0 12px; }
+.matches-table td:last-child  { border-radius:0 12px 12px 0; }
+.score-bar { display:flex; align-items:center; gap:8px; }
+.score-track { flex:1; height:4px; background:rgba(255,255,255,0.06); border-radius:4px; }
+.score-fill  { height:100%; background:linear-gradient(90deg,#3b82f6,#6366f1); border-radius:4px; }
+.score-pct   { font-size:11px; color:#fbbf24; font-weight:700; white-space:nowrap; }
+
+/* Flashes */
+.flashes { margin:16px 0; }
+.flash { padding:12px 18px; border-radius:12px; font-size:13px; font-weight:600; margin-bottom:8px; }
+.flash.success { background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:#86efac; }
+.flash.error   { background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#fca5a5; }
+</style>
+</head>
+<body>
+
+<header class="admin-header">
+  <div style="display:flex;align-items:center;gap:14px;">
+    <div class="brand">Back<span>2</span>You</div>
+    <span class="admin-badge">⚙️ ADMIN</span>
+  </div>
+  <nav class="header-nav">
+    <span style="color:#6b88b8;font-size:13px;">👤 {{ session.get("username") }}</span>
+    <a href="{{ url_for('dashboard') }}">View Site</a>
+    <a href="{{ url_for('logout') }}" style="color:#fca5a5;">Sign Out</a>
+  </nav>
+</header>
+
+<div class="admin-wrapper">
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="flashes">
+    {% for category, message in messages %}
+    <div class="flash {{ category }}">{{ message }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat-card stat-pending">
+      <span class="stat-num">{{ pending_count }}</span>
+      <span class="stat-label">Pending Review</span>
+    </div>
+    <div class="stat-card stat-approved">
+      <span class="stat-num">{{ approved_count }}</span>
+      <span class="stat-label">Approved</span>
+    </div>
+    <div class="stat-card stat-rejected">
+      <span class="stat-num">{{ rejected_count }}</span>
+      <span class="stat-label">Rejected</span>
+    </div>
+    <div class="stat-card stat-users">
+      <span class="stat-num">{{ user_count }}</span>
+      <span class="stat-label">Users</span>
+    </div>
+    <div class="stat-card stat-matches">
+      <span class="stat-num">{{ match_count }}</span>
+      <span class="stat-label">Matches</span>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('pending')">🕐 Pending Items {% if pending_items %}<span style="color:#fbbf24;">({{ pending_items|length }})</span>{% endif %}</button>
+    <button class="tab-btn" onclick="switchTab('chats')">💬 Chat Monitor</button>
+    <button class="tab-btn" onclick="switchTab('matches')">🔗 All Matches</button>
+    <button class="tab-btn" onclick="switchTab('ai-model')">🤖 AI Model Control</button>
+  </div>
+
+  <!-- TAB: Pending Items -->
+  <div id="tab-pending" class="tab-content active">
+    <div class="section-heading">
+      🕐 Items Awaiting Approval
+      {% if pending_items %}
+      <span class="count-chip">{{ pending_items|length }} pending</span>
+      {% endif %}
+    </div>
+
+    {% if pending_items %}
+    <div class="pending-grid">
+      {% for item in pending_items %}
+      <div class="item-card">
+
+        {% if item.image_path %}
+        <img class="item-thumb" src="{{ url_for('static', filename=item.image_path) }}" alt="{{ item.title }}">
+        {% else %}
+        <div class="item-thumb-placeholder">📦</div>
+        {% endif %}
+
+        <div class="item-info">
+          <h3>
+            <span class="badge {{ item.item_type }}">{{ item.item_type }}</span>
+            {{ item.title }}
+          </h3>
+          <div class="item-meta">
+            Posted by <strong>{{ item.poster_email }}</strong> &nbsp;·&nbsp; {{ item.created_at }}
+          </div>
+          <div class="item-desc">{{ item.description }}</div>
+        </div>
+
+        <div class="action-btns">
+          <form method="POST" action="{{ url_for('admin_approve_item', item_id=item.id) }}">
+            <button class="btn-approve" type="submit">✅ Approve</button>
+          </form>
+          <form method="POST" action="{{ url_for('admin_reject_item', item_id=item.id) }}">
+            <button class="btn-reject" type="submit">⚠️ Reject</button>
+          </form>
+          <form method="POST" action="{{ url_for('admin_delete_item', item_id=item.id) }}" onsubmit="return confirm('Delete this item permanently?')">
+            <button class="btn-delete" type="submit">🗑️ Delete</button>
+          </form>
+        </div>
+
+      </div>
+      {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="empty-state">
+      <span>✅</span>
+      <p style="font-size:15px;font-weight:700;color:#6b88b8;margin-bottom:6px;">All clear!</p>
+      <p style="font-size:13px;color:#3a4f78;">No items pending review right now.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- TAB: Chat Monitor -->
+  <div id="tab-chats" class="tab-content">
+    <div class="section-heading">💬 Recent Messages</div>
+
+    {% if all_messages %}
+    <table class="chat-table">
+      <thead>
+        <tr>
+          <th>Sender</th>
+          <th>Message</th>
+          <th>Match</th>
+          <th>Time</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for msg in all_messages %}
+        <tr class="chat-row">
+          <td><span class="sender-chip">{{ msg.sender_email.split('@')[0].upper() }}</span></td>
+          <td class="msg-preview">{{ msg.message[:80] }}{% if msg.message|length > 80 %}…{% endif %}</td>
+          <td style="color:#4a6590;font-size:12px;">{{ msg.lost_title }} ↔ {{ msg.found_title }}</td>
+          <td style="color:#3a4f78;font-size:12px;white-space:nowrap;">{{ msg.created_at }}</td>
+          <td><a href="{{ url_for('admin_view_chat', match_id=msg.match_id) }}" class="view-btn">View Chat</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+      <span>💬</span>
+      <p style="color:#4a6590;">No messages yet.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- TAB: All Matches -->
+  <div id="tab-matches" class="tab-content">
+    <div class="section-heading">🔗 All Matches</div>
+
+    {% if all_matches %}
+    <table class="matches-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Lost Item</th>
+          <th>Found Item</th>
+          <th>Users</th>
+          <th>Score</th>
+          <th>Date</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in all_matches %}
+        <tr class="m-row">
+          <td style="color:#3a4f78;font-weight:700;">#{{ m.id }}</td>
+          <td style="color:#fca5a5;font-weight:600;">{{ m.lost_title }}</td>
+          <td style="color:#86efac;font-weight:600;">{{ m.found_title }}</td>
+          <td style="font-size:12px;color:#4a6590;">{{ m.lost_email.split('@')[0] }} ↔ {{ m.found_email.split('@')[0] }}</td>
+          <td>
+            <div class="score-bar">
+              <div class="score-track"><div class="score-fill" style="width:{{ (m.match_score * 100)|int }}%"></div></div>
+              <span class="score-pct">{{ (m.match_score * 100)|int }}%</span>
+            </div>
+          </td>
+          <td style="color:#3a4f78;font-size:12px;white-space:nowrap;">{{ m.created_at }}</td>
+          <td><a href="{{ url_for('admin_view_chat', match_id=m.id) }}" class="view-btn">View Chat</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+      <span>🔗</span>
+      <p style="color:#4a6590;">No matches created yet.</p>
+    </div>
+    {% endif %}
+  </div>
+<!-- TAB: AI Model Control -->
+<div id="tab-ai-model" class="tab-content">
+  <div class="section-heading">🤖 AI Model Control Panel</div>
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; max-width:900px;">
+
+    <!-- CLIP Card -->
+    <div class="item-card" style="
+      border-color: {{ 'rgba(99,102,241,0.6)' if active_model == 'clip' else 'rgba(255,255,255,0.07)' }};
+      background: {{ 'rgba(99,102,241,0.08)' if active_model == 'clip' else 'rgba(8,15,40,0.85)' }};
+      display:block; padding:28px;
+    ">
+      <div style="font-size:36px; margin-bottom:14px;">🔵</div>
+      <h3 style="font-size:18px; font-weight:800; color:#e8f0ff; margin-bottom:10px;">
+        CLIP <span style="font-size:12px; color:#6366f1; font-weight:600;">(OpenAI)</span>
+      </h3>
+      {% if active_model == 'clip' %}
+      <span style="display:inline-block; background:rgba(99,102,241,0.2); border:1px solid rgba(99,102,241,0.4); color:#a5b4fc; font-size:11px; font-weight:700; padding:4px 14px; border-radius:20px; margin-bottom:14px;">✅ ACTIVE</span>
+      {% endif %}
+      <ul style="color:#6b88b8; font-size:13px; line-height:2; padding-left:16px; margin-bottom:20px;">
+        <li>Trained on 400M image-text pairs</li>
+        <li>512-dimensional shared embedding space</li>
+        <li>Excellent zero-shot generalization</li>
+        <li>Handles any object type without training</li>
+        <li>Large model (~350MB), slower on CPU</li>
+      </ul>
+      {% if active_model != 'clip' %}
+      <form method="POST" action="{{ url_for('admin_set_model') }}">
+        <input type="hidden" name="model" value="clip">
+        <button type="submit" class="btn-approve" style="width:100%; padding:12px; font-size:13px;">
+          Switch to CLIP
+        </button>
+      </form>
+      {% else %}
+      <div style="text-align:center; color:#4a6590; font-size:12px; padding:10px;">Currently Running</div>
+      {% endif %}
+    </div>
+
+    <!-- B2U AI 1.0 Card -->
+    <div class="item-card" style="
+      border-color: {{ 'rgba(251,191,36,0.6)' if active_model == 'b2u' else 'rgba(255,255,255,0.07)' }};
+      background: {{ 'rgba(251,191,36,0.05)' if active_model == 'b2u' else 'rgba(8,15,40,0.85)' }};
+      display:block; padding:28px;
+    ">
+      <div style="font-size:36px; margin-bottom:14px;">⭐</div>
+      <h3 style="font-size:18px; font-weight:800; color:#e8f0ff; margin-bottom:10px;">
+        B2U AI 1.0 <span style="font-size:12px; color:#fbbf24; font-weight:600;">(Custom)</span>
+      </h3>
+      {% if active_model == 'b2u' %}
+      <span style="display:inline-block; background:rgba(251,191,36,0.15); border:1px solid rgba(251,191,36,0.4); color:#fbbf24; font-size:11px; font-weight:700; padding:4px 14px; border-radius:20px; margin-bottom:14px;">✅ ACTIVE</span>
+      {% endif %}
+      <ul style="color:#6b88b8; font-size:13px; line-height:2; padding-left:16px; margin-bottom:20px;">
+        <li>Custom-trained on lost item categories</li>
+        <li>128-dim image + 384-dim text embeddings</li>
+        <li>MobileNetV2 backbone (fast, lightweight)</li>
+        <li>Optimized for 10 lost-item categories</li>
+        <li>Small model (~15MB), fast on CPU</li>
+      </ul>
+      {% if active_model != 'b2u' %}
+      <form method="POST" action="{{ url_for('admin_set_model') }}">
+        <input type="hidden" name="model" value="b2u">
+        <button type="submit" class="btn-reject" style="width:100%; padding:12px; font-size:13px;">
+          Switch to B2U AI 1.0
+        </button>
+      </form>
+      {% else %}
+      <div style="text-align:center; color:#4a6590; font-size:12px; padding:10px;">Currently Running</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Comparison Table -->
+  <div style="margin-top:32px;">
+    <div class="section-heading" style="font-size:15px;">📊 Side-by-Side Comparison</div>
+    <table class="matches-table" style="max-width:800px;">
+      <thead>
+        <tr>
+          <th>Feature</th>
+          <th style="color:#a5b4fc;">CLIP</th>
+          <th style="color:#fbbf24;">B2U AI 1.0</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="m-row"><td>Training Data</td><td style="color:#a5b4fc;">400M pairs (internet)</td><td style="color:#fbbf24;">Custom lost-item dataset</td></tr>
+        <tr class="m-row"><td>Image Embedding Size</td><td style="color:#a5b4fc;">512 dimensions</td><td style="color:#fbbf24;">128 dimensions</td></tr>
+        <tr class="m-row"><td>Text Embedding Size</td><td style="color:#a5b4fc;">512 dimensions</td><td style="color:#fbbf24;">384 dimensions</td></tr>
+        <tr class="m-row"><td>Model Size</td><td style="color:#a5b4fc;">~350 MB</td><td style="color:#fbbf24;">~15 MB</td></tr>
+        <tr class="m-row"><td>Generalization</td><td style="color:#a5b4fc;">Excellent (any object)</td><td style="color:#fbbf24;">Good (10 categories)</td></tr>
+        <tr class="m-row"><td>Domain Specificity</td><td style="color:#a5b4fc;">General purpose</td><td style="color:#fbbf24;">Lost & found optimized</td></tr>
+        <tr class="m-row"><td>CPU Speed</td><td style="color:#a5b4fc;">Slower</td><td style="color:#fbbf24;">Faster</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+</div>
+
+<script>
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// Stagger card animations
+document.querySelectorAll('.item-card,.chat-row,.m-row,.stat-card').forEach((el,i) => {
+  el.style.opacity='0'; el.style.transform='translateY(12px)';
+  el.style.transition='opacity 0.4s ease, transform 0.4s ease';
+  setTimeout(() => { el.style.opacity='1'; el.style.transform='translateY(0)'; }, 60 + i*40);
+});
+</script>
+</body>
+</html>

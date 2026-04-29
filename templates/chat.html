@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Back2You | Chat</title>
+<link rel="icon" href="{{ url_for('static', filename='favicon/favicon.ico') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+  .main { grid-template-columns: 230px 1fr; }
+
+  .chat-wrapper {
+    display:flex; flex-direction:column;
+    background:rgba(8,15,40,0.8); border:1px solid rgba(255,255,255,0.07);
+    border-radius:22px; overflow:hidden;
+    height:calc(100vh - 120px); min-height:500px;
+  }
+
+  /* Header */
+  .chat-header {
+    background:rgba(4,9,24,0.9); border-bottom:1px solid rgba(255,255,255,0.07);
+    padding:16px 22px; display:flex; align-items:center; gap:14px; flex-shrink:0;
+  }
+  .back-btn {
+    width:36px; height:36px; border-radius:10px;
+    background:rgba(59,130,246,0.1); border:1px solid rgba(59,130,246,0.2);
+    color:#60a5fa; text-decoration:none; font-size:20px;
+    display:flex; align-items:center; justify-content:center;
+    transition:background 0.2s; flex-shrink:0;
+  }
+  .back-btn:hover { background:rgba(59,130,246,0.2); }
+  .chat-avatar {
+    width:44px; height:44px; border-radius:50%;
+    background:linear-gradient(135deg,#3b82f6,#6366f1);
+    display:flex; align-items:center; justify-content:center;
+    font-size:18px; font-weight:800; color:#fff; flex-shrink:0;
+    box-shadow:0 4px 16px rgba(59,130,246,0.4);
+  }
+  .chat-header-info { flex:1; min-width:0; }
+  .chat-header-info h2 { font-size:16px; font-weight:700; color:#e8f0ff; }
+  .chat-header-info p { font-size:12px; color:#4a6590; margin-top:2px; }
+  .chat-header-info p strong { color:#93c5fd; }
+  .live-dot {
+    width:8px; height:8px; border-radius:50%;
+    background:#22c55e; box-shadow:0 0 8px #22c55e;
+    animation:pulse 2s infinite; flex-shrink:0;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Messages */
+  .messages-area {
+    flex:1; overflow-y:auto; padding:20px 24px;
+    display:flex; flex-direction:column; gap:12px; scroll-behavior:smooth;
+  }
+  .messages-area::-webkit-scrollbar { width:4px; }
+  .messages-area::-webkit-scrollbar-thumb { background:rgba(59,130,246,0.2); border-radius:4px; }
+
+  .msg-row { display:flex; gap:10px; align-items:flex-end; animation:msg-in 0.2s ease forwards; opacity:0; }
+  .msg-row.mine { flex-direction:row-reverse; }
+  @keyframes msg-in { to{opacity:1;transform:translateY(0)} from{opacity:0;transform:translateY(8px)} }
+
+  .msg-avatar {
+    width:32px; height:32px; border-radius:50%;
+    background:linear-gradient(135deg,#3b82f6,#6366f1);
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px; font-weight:800; color:#fff; flex-shrink:0;
+  }
+  .msg-row.mine .msg-avatar { background:linear-gradient(135deg,#22c55e,#16a34a); }
+
+  .msg-content { max-width:65%; display:flex; flex-direction:column; gap:3px; }
+  .msg-row.mine .msg-content { align-items:flex-end; }
+
+  .msg-name { font-size:11px; color:#3a4f78; font-weight:600; padding:0 4px; }
+  .msg-bubble {
+    padding:10px 16px; border-radius:18px; border-bottom-left-radius:4px;
+    font-size:14px; line-height:1.55; word-break:break-word;
+    color:#e8f0ff; background:rgba(15,25,60,0.9);
+    border:1px solid rgba(255,255,255,0.06);
+  }
+  .msg-row.mine .msg-bubble {
+    background:linear-gradient(135deg,#3b82f6,#6366f1);
+    border:none; border-bottom-right-radius:4px; border-bottom-left-radius:18px;
+    box-shadow:0 4px 16px rgba(59,130,246,0.35);
+  }
+  .msg-time { font-size:10px; color:#3a4f78; padding:0 6px; }
+
+  .empty-msgs {
+    flex:1; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; color:#3a4f78; text-align:center; gap:12px;
+  }
+  .empty-msgs span { font-size:48px; }
+  .empty-msgs p { font-size:14px; line-height:1.7; color:#3a4f78; margin:0; }
+
+  /* Typing */
+  .typing-row { display:none; align-items:flex-end; gap:10px; }
+  .typing-row.show { display:flex; }
+  .typing-dots {
+    background:rgba(15,25,60,0.9); border:1px solid rgba(255,255,255,0.06);
+    padding:12px 16px; border-radius:18px; border-bottom-left-radius:4px;
+    display:flex; gap:5px;
+  }
+  .typing-dots span {
+    width:6px; height:6px; border-radius:50%; background:#3a4f78;
+    animation:bounce 1.2s infinite;
+  }
+  .typing-dots span:nth-child(2){animation-delay:0.2s}
+  .typing-dots span:nth-child(3){animation-delay:0.4s}
+  @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-7px);background:#6366f1} }
+
+  /* Input */
+  .chat-input-area {
+    padding:14px 18px; border-top:1px solid rgba(255,255,255,0.07);
+    background:rgba(4,9,24,0.6); flex-shrink:0;
+  }
+  .input-row {
+    display:flex; gap:10px; align-items:flex-end;
+    background:rgba(4,9,24,0.9); border:1px solid rgba(255,255,255,0.08);
+    border-radius:16px; padding:10px 10px 10px 16px;
+    transition:border-color 0.2s;
+  }
+  .input-row:focus-within { border-color:rgba(59,130,246,0.5); box-shadow:0 0 0 3px rgba(59,130,246,0.1); }
+  #msg-input {
+    flex:1; background:transparent; border:none; outline:none;
+    color:#e8f0ff; font-size:14px; line-height:1.5; resize:none;
+    max-height:120px; min-height:24px; font-family:'Space Grotesk',sans-serif;
+  }
+  #msg-input::placeholder { color:#3a4f78; }
+  #send-btn {
+    width:40px; height:40px; border-radius:12px; flex-shrink:0;
+    background:linear-gradient(135deg,#3b82f6,#6366f1); border:none;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    color:#fff; transition:transform 0.15s, box-shadow 0.15s;
+    box-shadow:0 4px 14px rgba(59,130,246,0.4);
+  }
+  #send-btn:hover { transform:scale(1.08); box-shadow:0 6px 20px rgba(59,130,246,0.55); }
+  #send-btn:active { transform:scale(0.95); }
+  #send-btn svg { width:18px; height:18px; }
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="brand">Back<span>2</span>You</div>
+  <div class="user">
+    <span class="user-name">👤 {{ session.get("username") }}</span>
+    <a href="{{ url_for('logout') }}">Sign Out</a>
+  </div>
+</header>
+
+<main class="main">
+  <aside class="sidebar card">
+    <div class="sidebar-label">Menu</div>
+    <a href="{{ url_for('dashboard') }}" class="nav-item"><span>🏠</span> Home</a>
+    <a href="{{ url_for('lost_items') }}" class="nav-item"><span>🔴</span> Lost Items</a>
+    <a href="{{ url_for('found_items') }}" class="nav-item"><span>🟢</span> Found Items</a>
+    <a href="{{ url_for('chats_page') }}" class="nav-item active"><span>💬</span> Chats</a>
+  </aside>
+
+  <div class="chat-wrapper">
+    <!-- Header -->
+    <div class="chat-header">
+      <a href="{{ url_for('chats_page') }}" class="back-btn">‹</a>
+      <div class="chat-avatar">{{ other_username[0] }}</div>
+      <div class="chat-header-info">
+        <h2>{{ other_username }}</h2>
+        <p>Your item: <strong>{{ your_item }}</strong> &nbsp;·&nbsp; Their item: <strong>{{ other_item }}</strong></p>
+      </div>
+      <div class="live-dot" title="Live"></div>
+    </div>
+
+    <!-- Messages -->
+    <div class="messages-area" id="messages-area">
+      {% if not messages %}
+      <div class="empty-msgs" id="empty-state">
+        <span>👋</span>
+        <p>No messages yet.<br>Start the conversation and confirm if this is your item!</p>
+      </div>
+      {% endif %}
+
+      {% for msg in messages %}
+        {% set is_mine = (msg["sender_id"] == session["user_id"]) %}
+        <div class="msg-row {% if is_mine %}mine{% endif %}" style="opacity:1">
+          <div class="msg-avatar">{% if is_mine %}{{ session["username"][0] }}{% else %}{{ other_username[0] }}{% endif %}</div>
+          <div class="msg-content">
+            <span class="msg-name">{% if is_mine %}You{% else %}{{ other_username }}{% endif %}</span>
+            <div class="msg-bubble">{{ msg["message"] }}</div>
+            <span class="msg-time">{{ msg["created_at"][:16].replace("T"," ") if msg["created_at"] else "" }}</span>
+          </div>
+        </div>
+      {% endfor %}
+
+      <div class="typing-row" id="typing-row">
+        <div class="msg-avatar">{{ other_username[0] }}</div>
+        <div class="typing-dots"><span></span><span></span><span></span></div>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="chat-input-area">
+      <div class="input-row">
+        <textarea id="msg-input" placeholder="Type a message…" rows="1" maxlength="2000" autofocus></textarea>
+        <button id="send-btn" title="Send">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  const MATCH_ID    = {{ match_id }};
+  const MY_NAME     = "{{ session['username'] }}";
+  const OTHER_NAME  = "{{ other_username }}";
+  const area        = document.getElementById("messages-area");
+  const input       = document.getElementById("msg-input");
+  const sendBtn     = document.getElementById("send-btn");
+  const emptyState  = document.getElementById("empty-state");
+  const typingRow   = document.getElementById("typing-row");
+
+  const socket = io();
+  socket.on("connect", () => socket.emit("join", { room: MATCH_ID }));
+
+  socket.on("receive_message", data => {
+    addMessage(data.username, data.message, data.username === MY_NAME);
+    typingRow.classList.remove("show");
+  });
+
+  socket.on("user_typing", data => {
+    if (data.username !== MY_NAME) typingRow.classList.add("show");
+    scrollBottom();
+  });
+  socket.on("user_stopped_typing", data => {
+    if (data.username !== MY_NAME) typingRow.classList.remove("show");
+  });
+
+  let typingTimer, isTyping = false;
+  input.addEventListener("input", () => {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 120) + "px";
+    if (!isTyping) { isTyping = true; socket.emit("typing", { room: MATCH_ID }); }
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => { isTyping = false; socket.emit("stop_typing", { room: MATCH_ID }); }, 1500);
+  });
+
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+  sendBtn.addEventListener("click", send);
+
+  function send() {
+    const text = input.value.trim();
+    if (!text) return;
+    socket.emit("send_message", { match_id: MATCH_ID, message: text });
+    input.value = ""; input.style.height = "auto"; input.focus();
+    isTyping = false; socket.emit("stop_typing", { room: MATCH_ID });
+  }
+
+  function addMessage(username, text, isMine) {
+    if (emptyState) emptyState.style.display = "none";
+    const row = document.createElement("div");
+    row.className = "msg-row" + (isMine ? " mine" : "");
+    const initial = isMine ? MY_NAME[0] : OTHER_NAME[0];
+    const label   = isMine ? "You" : username;
+    const time    = new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+    row.innerHTML = `
+      <div class="msg-avatar">${initial}</div>
+      <div class="msg-content">
+        <span class="msg-name">${label}</span>
+        <div class="msg-bubble">${esc(text)}</div>
+        <span class="msg-time">${time}</span>
+      </div>`;
+    area.insertBefore(row, typingRow);
+    scrollBottom();
+  }
+
+  function esc(str) {
+    return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>");
+  }
+  function scrollBottom() { area.scrollTop = area.scrollHeight; }
+  scrollBottom();
+</script>
+</body>
+</html>

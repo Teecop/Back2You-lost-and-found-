@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Back2You | My Chats</title>
+<link rel="icon" href="{{ url_for('static', filename='favicon/favicon.ico') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+<style>
+  .chats-heading { font-family:'Outfit',sans-serif; font-size:22px; font-weight:800; color:#e8f0ff; margin-bottom:4px; }
+  .chats-sub { color:#4a6590; font-size:13px; margin-bottom:22px; }
+  .chat-list { display:flex; flex-direction:column; gap:12px; }
+  .chat-card {
+    background:rgba(8,15,40,0.8); border:1px solid rgba(255,255,255,0.07);
+    border-radius:18px; padding:18px 22px;
+    display:flex; justify-content:space-between; align-items:center; gap:16px;
+    transition:border-color 0.2s, transform 0.2s;
+  }
+  .chat-card:hover { border-color:rgba(59,130,246,0.35); transform:translateY(-2px); }
+  .chat-card-info h3 { font-size:15px; font-weight:700; color:#e8f0ff; margin-bottom:6px; }
+  .chat-card-info p { font-size:13px; color:#6b88b8; line-height:1.5; }
+  .chat-card-info strong { color:#93c5fd; }
+  .chat-score { font-size:11px; color:#3a4f78; margin-top:5px; }
+  .chat-score span { color:#fbbf24; font-weight:700; }
+  .btn-open-chat {
+    padding:10px 22px; border-radius:12px; font-size:13px; font-weight:700;
+    text-decoration:none; white-space:nowrap; flex-shrink:0; color:#fff;
+    background:linear-gradient(135deg,#3b82f6,#6366f1);
+    box-shadow:0 6px 20px rgba(59,130,246,0.35);
+    transition:transform 0.2s, box-shadow 0.2s;
+  }
+  .btn-open-chat:hover { transform:translateY(-2px); box-shadow:0 10px 28px rgba(59,130,246,0.5); }
+  .empty-chats { text-align:center; padding:60px 20px; color:#3a4f78; }
+  .empty-chats span { font-size:48px; display:block; margin-bottom:14px; }
+  .empty-chats p { font-size:14px; line-height:1.7; color:#3a4f78; margin:0; }
+  .empty-chats a {
+    display:inline-block; margin-top:18px; padding:10px 24px;
+    background:linear-gradient(135deg,#3b82f6,#6366f1); color:#fff;
+    border-radius:12px; font-size:13px; font-weight:700; text-decoration:none;
+  }
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="brand">Back<span>2</span>You</div>
+  <div class="user">
+    <span class="user-name">👤 {{ session.get("username") }}</span>
+    <a href="{{ url_for('logout') }}">Sign Out</a>
+  </div>
+</header>
+<main class="main">
+  <aside class="sidebar card">
+    <div class="sidebar-label">Menu</div>
+    <a href="{{ url_for('dashboard') }}" class="nav-item"><span>🏠</span> Home</a>
+    <a href="{{ url_for('lost_items') }}" class="nav-item"><span>🔴</span> Lost Items</a>
+    <a href="{{ url_for('found_items') }}" class="nav-item"><span>🟢</span> Found Items</a>
+    <a href="{{ url_for('chats_page') }}" class="nav-item active"><span>💬</span> Chats</a>
+  </aside>
+
+  <section class="feed">
+    <h2 class="chats-heading">💬 My Chats</h2>
+    <p class="chats-sub">All your matched item conversations in one place</p>
+
+    {% if matches %}
+    <div class="chat-list">
+      {% for match in matches %}
+        {% if session.get("user_id") == match["lost_user_id"] %}
+          {% set other = match["found_email"].split("@")[0].upper() %}
+          {% set your_item  = match["lost_title"] %}
+          {% set their_item = match["found_title"] %}
+        {% else %}
+          {% set other = match["lost_email"].split("@")[0].upper() %}
+          {% set your_item  = match["found_title"] %}
+          {% set their_item = match["lost_title"] %}
+        {% endif %}
+        <div class="chat-card">
+          <div class="chat-card-info">
+            <h3>💬 Chat with <strong>{{ other }}</strong></h3>
+            <p>Your item: <strong>{{ your_item }}</strong> &nbsp;·&nbsp; Matched: <strong>{{ their_item }}</strong></p>
+            <div class="chat-score">Match score: <span>{{ (match["match_score"] * 100) | int }}%</span></div>
+          </div>
+          <a href="{{ url_for('chat_page', match_id=match['id']) }}" class="btn-open-chat">Open Chat →</a>
+        </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-chats">
+      <span>💬</span>
+      <p>No chats yet.<br>Post a lost or found item — when it matches, a chat appears here automatically.</p>
+      <a href="{{ url_for('dashboard') }}">← Back to Dashboard</a>
+    </div>
+    {% endif %}
+  </section>
+
+  <aside class="rightbar">
+    <div class="card">
+      <span class="section-title">💡 How it works</span>
+      <p style="color:#6b88b8;font-size:13px;margin-top:10px;line-height:1.7;">
+        When your item matches another user's item, a chat is automatically created here so you can confirm and coordinate.
+      </p>
+    </div>
+  </aside>
+</main>
+<script>
+document.querySelectorAll('.chat-card').forEach((el,i) => {
+  el.style.opacity='0'; el.style.transform='translateY(16px)';
+  el.style.transition='opacity 0.4s ease, transform 0.4s ease';
+  setTimeout(() => { el.style.opacity='1'; el.style.transform='translateY(0)'; }, 80+i*70);
+});
+</script>
+</body>
+</html>

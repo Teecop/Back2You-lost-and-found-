@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Lost Items</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+
+<body>
+
+<header class="header">
+<div class="brand">Back<span>2</span>You</div>
+<a href="{{ url_for('dashboard') }}">Dashboard</a>
+</header>
+
+<div class="feed">
+
+<h2>Lost Items</h2>
+
+{% for item in items %}
+
+<div class="card feed-item">
+
+<strong>{{ item.title }}</strong>
+
+{% if item.image_path %}
+<img src="{{ url_for('static', filename=item.image_path) }}" width="300">
+{% endif %}
+
+<p>{{ item.description }}</p>
+
+</div>
+
+{% endfor %}
+
+</div>
+
+</body>
+</html>

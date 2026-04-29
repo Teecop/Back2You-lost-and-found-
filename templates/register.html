@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="{{ url_for('static', filename='favicon/favicon.ico') }}">
+  <link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon/favicon-16x16.png') }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon/favicon-32x32.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon/apple-touch-icon.png') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='favicon/site.webmanifest') }}">
+  <title>Back2You | Register</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #6b88b8;
+      margin-bottom: 6px;
+      margin-top: 4px;
+    }
+    .field { margin-bottom: 4px; }
+    .field input { margin-bottom: 0; }
+    .badge-row {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      margin-bottom: 22px; margin-top: 6px;
+    }
+    .badge-pill {
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(59,130,246,0.1);
+      border: 1px solid rgba(59,130,246,0.2);
+      color: #93c5fd;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="logo">Back<span>2</span>You</div>
+  <div class="logo-sub">University Lost &amp; Found</div>
+
+  <div class="card">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="alert {{ category }}">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="badge-row">
+      <span class="badge-pill">🔒 Verified Students Only</span>
+      <span class="badge-pill">📧 Email Confirmation</span>
+    </div>
+
+    <form method="POST">
+      <div class="field">
+        <label class="form-label">University Email</label>
+        <input type="email" name="email" placeholder="you@university.edu" required>
+      </div>
+      <div class="field">
+        <label class="form-label">Password</label>
+        <input type="password" name="password" placeholder="••••••••" required>
+      </div>
+      <button type="submit">Create Account →</button>
+    </form>
+
+    <p>Already have an account? <a href="/login">Sign in</a></p>
+  </div>
+</div>
+
+</body>
+</html>

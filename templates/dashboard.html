@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Back2You | Dashboard</title>
+<link rel="icon" href="{{ url_for('static', filename='favicon/favicon.ico') }}">
+<link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon/favicon-16x16.png') }}">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon/favicon-32x32.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon/apple-touch-icon.png') }}">
+<link rel="manifest" href="{{ url_for('static', filename='favicon/site.webmanifest') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+
+<!-- ══ HEADER ══ -->
+<header class="header">
+  <div class="brand">Back<span>2</span>You</div>
+  <div class="user">
+    <span class="user-name">👤 {{ session.get("username") }}</span>
+    <a href="{{ url_for('logout') }}">Sign Out</a>
+  </div>
+</header>
+
+<main class="main">
+
+<!-- ══ LEFT SIDEBAR ══ -->
+<aside class="sidebar card">
+  <div class="sidebar-label">Menu</div>
+  <a href="{{ url_for('dashboard') }}" class="nav-item active">
+    <span>🏠</span> Home
+  </a>
+  <a href="{{ url_for('lost_items') }}" class="nav-item">
+    <span>🔴</span> Lost Items
+  </a>
+  <a href="{{ url_for('found_items') }}" class="nav-item">
+    <span>🟢</span> Found Items
+  </a>
+  <a href="{{ url_for('chats_page') }}" class="nav-item">
+    <span>💬</span> Chats
+    {% if chat_count and chat_count > 0 %}
+    <span style="margin-left:auto;background:rgba(59,130,246,0.25);color:#93c5fd;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;border:1px solid rgba(59,130,246,0.3);">{{ chat_count }}</span>
+    {% endif %}
+  </a>
+  {% if session.get("is_admin") %}
+  <a href="{{ url_for('admin_dashboard') }}" class="nav-item" style="color:#fca5a5;margin-top:12px;border-top:1px solid rgba(255,255,255,0.06);padding-top:14px;">
+    <span>⚙️</span> Admin Panel
+  </a>
+  {% endif %}
+</aside>
+
+<!-- ══ CENTER FEED ══ -->
+<section class="feed">
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="stat-card">
+      <span class="stat-num">{{ items|length }}</span>
+      <span class="stat-label">Total Posts</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-num">{{ items|selectattr("item_type","equalto","lost")|list|length }}</span>
+      <span class="stat-label">Lost</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-num">{{ items|selectattr("item_type","equalto","found")|list|length }}</span>
+      <span class="stat-label">Found</span>
+    </div>
+  </div>
+
+  <!-- PENDING NOTICE -->
+  {% if pending_own %}
+  <div class="card" style="border-color:rgba(251,191,36,0.3);background:rgba(251,191,36,0.05);padding:16px 22px;">
+    <div style="font-size:13px;font-weight:700;color:#fbbf24;margin-bottom:10px;">⏳ Your items awaiting admin approval ({{ pending_own|length }})</div>
+    {% for p in pending_own %}
+    <div style="font-size:12px;color:#6b88b8;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.04);display:flex;justify-content:space-between;">
+      <span>{{ p.title }}</span>
+      <span style="background:rgba(251,191,36,0.15);border:1px solid rgba(251,191,36,0.3);color:#fbbf24;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;">PENDING</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- SEARCH -->
+  <div class="card search-box">
+    <div class="search-inner">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Search items by name or description…">
+    </div>
+  </div>
+
+  <!-- POST FORM -->
+  <form class="card post-box" method="POST" action="/post-item" enctype="multipart/form-data">
+
+    <div class="post-header">✏️ Post an Item</div>
+
+    <div class="form-row">
+      <select name="item_type" required>
+        <option value="">Select Type</option>
+        <option value="lost">Lost</option>
+        <option value="found">Found</option>
+      </select>
+      <select name="category" required>
+        <option value="">Select Category</option>
+        <option value="electronics">Electronics</option>
+        <option value="wallet">Wallet</option>
+        <option value="bag">Bag</option>
+        <option value="keys">Keys</option>
+        <option value="documents">Documents</option>
+        <option value="others">Others</option>
+      </select>
+    </div>
+
+    <input type="text" name="title" placeholder="Item name (e.g. Black Wallet)" required>
+
+    <textarea name="description" placeholder="Describe the item — color, brand, where it was lost/found…" required></textarea>
+
+    <div class="file-drop">
+      <input type="file" name="images" accept="image/*" multiple required>
+      <div class="file-drop-text">
+        📎 <strong>Click to upload</strong> or drag &amp; drop<br>
+        <small>1–5 images • JPG, PNG, WEBP</small>
+      </div>
+    </div>
+
+    <div id="preview-container"></div>
+
+    <button type="submit">Post Item →</button>
+
+  </form>
+
+  <!-- POSTS -->
+  {% if items %}
+    {% for item in items %}
+    <div class="card feed-item" id="item{{ item.id }}">
+
+      <div class="feed-header">
+        <span class="feed-title">{{ item.title }}</span>
+        {% if item.item_type == "lost" %}
+        <span class="badge lost">Lost</span>
+        {% else %}
+        <span class="badge found">Found</span>
+        {% endif %}
+      </div>
+
+      <!-- ✅ FIXED: Shows actual poster name -->
+      <div style="font-size:12px;color:#6b88b8;margin-bottom:6px;">
+        👤 Posted by: <strong>{{ item.poster_email.split('@')[0].upper() if item.poster_email else 'Unknown' }}</strong>
+      </div>
+
+      <div class="item-category">
+        📁 {{ item.category if item.category else "General" }}
+      </div>
+
+      {% if item.image_path %}
+      <img src="{{ url_for('static', filename=item.image_path) }}" alt="{{ item.title }}">
+      {% endif %}
+
+      <p>{{ item.description }}</p>
+
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="card empty-state">
+      <span class="empty-icon">📭</span>
+      <p>No items posted yet. Be the first to post!</p>
+    </div>
+  {% endif %}
+
+</section>
+
+<!-- ══ RIGHT SIDEBAR ══ -->
+<aside class="rightbar">
+  <div class="card">
+    <span class="section-title">Recent Activity</span>
+
+    {% for item in items[:5] %}
+    <div class="activity-item">
+      <!-- ✅ FIXED: Shows actual poster name instead of logged-in user -->
+      <span class="activity-username">{{ item.poster_email.split('@')[0].upper() if item.poster_email else 'Unknown' }}</span>
+      <span class="activity-action">
+        {% if item.item_type == "lost" %}reported a lost{% else %}found a{% endif %}
+      </span>
+      <a href="#item{{ item.id }}">{{ item.title }}</a>
+    </div>
+    {% endfor %}
+
+    {% if not items %}
+    <p style="color:#3a4f78;font-size:13px;margin-top:0;text-align:left;">No activity yet.</p>
+    {% endif %}
+
+  </div>
+</aside>
+
+</main>
+
+<script>
+// IMAGE PREVIEW
+const fileInput = document.querySelector('input[name="images"]');
+const preview   = document.getElementById("preview-container");
+const dropZone  = document.querySelector('.file-drop-text');
+
+fileInput.addEventListener("change", function () {
+  preview.innerHTML = "";
+  if (this.files.length > 0) {
+    dropZone.innerHTML = `✅ <strong>${this.files.length} file(s) selected</strong>`;
+  }
+  for (let file of this.files) {
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      const img = document.createElement("img");
+      img.src = e.target.result;
+      preview.appendChild(img);
+    };
+    reader.readAsDataURL(file);
+  }
+});
+
+// SEARCH
+const searchInput = document.getElementById("searchInput");
+searchInput.addEventListener("keyup", function () {
+  const filter = this.value.toLowerCase();
+  document.querySelectorAll(".feed-item").forEach(post => {
+    post.style.display = post.innerText.toLowerCase().includes(filter) ? "" : "none";
+  });
+});
+
+// STAGGER ANIMATION
+document.querySelectorAll('.feed-item, .stat-card').forEach((el, i) => {
+  el.style.opacity = '0';
+  el.style.transform = 'translateY(16px)';
+  el.style.transition = 'opacity 0.45s ease, transform 0.45s ease';
+  setTimeout(() => {
+    el.style.opacity = '1';
+    el.style.transform = 'translateY(0)';
+  }, 100 + i * 60);
+});
+</script>
+
+</body>
+</html>
